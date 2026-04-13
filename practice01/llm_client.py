@@ -41,7 +41,7 @@ class StreamingLLMClient:
         payload = {
             "model": self.model_name,
             "messages": self.chat_history,
-            "temperature": 0.7,
+            "temperature": 0.5,
             "stream": True  # 启用流式输出
         }
         
@@ -118,7 +118,7 @@ class StreamingLLMClient:
     
     def run(self):
         print("正在调用 LLM，请稍候...")
-        print("\n模型自我介绍：")
+        print("\n模型：")
         
         # 初始模型介绍
         self.call_llm_streaming("请你先用简短的话介绍一下你自己，然后再等待我提问。")
