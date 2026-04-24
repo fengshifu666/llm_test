@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dotenv import load_dotenv
 from pathlib import Path
+from typing import List, Dict, Any
 import json
 import os
 import signal
@@ -11,13 +12,22 @@ import uuid
 import http.client
 from urllib.parse import urlparse
 
-from file_tools import ALLOWED_BASE_DIR, FileToolError, call_tool
+from file_tools import (
+    ALLOWED_BASE_DIR,
+    FileToolError,
+    append_chat_log,
+    call_tool,
+    ensure_chat_log_file,
+    get_chat_log_path,
+)
 
 
 SYSTEM_PROMPT = f"""
-你是一个支持工具调用的文件与网络助手，工作目录被严格限制在：{ALLOWED_BASE_DIR}
+你是一个支持工具调用、对话压缩、记忆提取和聊天日志检索的中文助手。
+工作目录被限制在：{ALLOWED_BASE_DIR}
+默认聊天日志路径：{get_chat_log_path()}
 
-你可以使用下面 6 个工具：
+你可以使用下面 7 个工具：
 1. list_files
    - 功能：列出某个目录下的文件/目录信息
    - 参数：{{"directory": "目录路径"}}
@@ -36,8 +46,14 @@ SYSTEM_PROMPT = f"""
 6. curl_get
    - 功能：通过 curl 访问网页并返回网页内容
    - 参数：{{"url": "网页 URL"}}
+7. search_chat_log
+   - 功能：检索聊天日志中与用户问题相关的历史记录
+   - 参数：{{"query": "用户要检索的问题"}}
 
-当你需要调用工具时，必须严格输出如下 JSON，且不要输出任何额外文字：
+你必须遵守下面的规则：
+1. 当用户输入以 "/search" 开头时，你必须调用 search_chat_log。
+2. 当用户明确表达“查找聊天记录”“翻以前聊过的内容”“回顾之前说过的话”“从聊天日志里找”等意思时，只要聊天日志可能有帮助，你应该调用 search_chat_log。
+3. 当你需要调用工具时，必须严格输出如下 JSON，且不要输出任何额外文字：
 {{
   "action": "tool_call",
   "tool_name": "工具名",
@@ -45,9 +61,8 @@ SYSTEM_PROMPT = f"""
     "参数名": "参数值"
   }}
 }}
-
-当你不需要调用工具，或者拿到工具结果后，请直接用自然语言回答用户。
-如果用户请求超出这 6 个工具能力范围，请明确说明。
+4. 当不需要工具，或者拿到工具结果后，请直接用自然语言回答用户。
+5. 如果用户请求超出这 7 个工具能力范围，请明确说明。
 """.strip()
 
 
@@ -62,18 +77,44 @@ SUMMARY_SYSTEM_PROMPT = """
 """.strip()
 
 
-class ToolCallingLLMClient:
+MEMORY_EXTRACTION_PROMPT = """
+你是一个聊天关键信息提取助手。请从给定的最近对话中提取多条关键信息，使用 5W 规则记录：
+- who：谁
+- what：做了什么事
+- when：什么时候（可选，若没有就写“未提及”）
+- where：在何处（可选，若没有就写“未提及”）
+- why：为什么要做（可选，若没有就写“未提及”）
+
+要求：
+1. 一次尽量提取多条，不少于 1 条。
+2. 只保留明确、值得长期检索的信息，不要记录寒暄。
+3. 必须输出纯文本，不要输出 JSON，不要加解释。
+4. 每条信息按下面格式输出，条目之间空一行：
+[记录时间] {timestamp}
+who: ...
+what: ...
+when: ...
+where: ...
+why: ...
+""".strip()
+
+
+class AgentMemoryLLMClient:
     MAX_TOOL_ROUNDS = 5
     MAX_CONTEXT_CHARS = 3000
     MAX_USER_ROUNDS = 5
     SUMMARY_KEEP_RECENT_RATIO = 0.30
+    MEMORY_EXTRACT_EVERY_USER_MESSAGES = 5
 
     def __init__(self, base_url: str, model_name: str, api_token: str):
         self.base_url = base_url
         self.model_name = model_name
         self.api_token = api_token
-        self.chat_history = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self.chat_history: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
         self.running = True
+        self.last_memory_extract_user_count = 0
+        self.last_summarize_user_count = 0
+        ensure_chat_log_file()
         signal.signal(signal.SIGINT, self.signal_handler)
 
     def signal_handler(self, sig, frame):
@@ -81,7 +122,22 @@ class ToolCallingLLMClient:
         self.running = False
         sys.exit(0)
 
+    def _validate_messages(self, messages: List[Dict[str, Any]]) -> bool:
+        """验证消息列表是否有效：至少包含一条 user 消息"""
+        non_system = [msg for msg in messages if msg.get("role") != "system"]
+        if not non_system:
+            print("\n[警告] 消息列表为空，已跳过本次请求。")
+            return False
+        has_user = any(msg.get("role") == "user" for msg in non_system)
+        if not has_user:
+            print(f"\n[警告] 消息列表中缺少 user 消息（当前有 {len(non_system)} 条非 system 消息），已跳过本次请求。")
+            return False
+        return True
+
     def _post_chat(self, messages, temperature: float = 0.2):
+        if not self._validate_messages(messages):
+            raise RuntimeError("消息验证失败：缺少 user 消息或消息列表为空")
+
         parsed = urlparse(self.base_url)
         conn = (
             http.client.HTTPSConnection(parsed.netloc)
@@ -158,6 +214,9 @@ class ToolCallingLLMClient:
         return total
 
     def _should_summarize(self) -> bool:
+        # 至少需要新增 3 轮用户消息才触发压缩，避免频繁压缩
+        if self._count_user_rounds() - self.last_summarize_user_count < 3:
+            return False
         return (
             self._count_user_rounds() > self.MAX_USER_ROUNDS
             or self._context_chars() > self.MAX_CONTEXT_CHARS
@@ -175,6 +234,19 @@ class ToolCallingLLMClient:
 
         older_messages = non_system_messages[:-keep_count]
         recent_messages = non_system_messages[-keep_count:]
+        if not older_messages:
+            return None
+
+        # 确保保留的消息中至少包含一条 user 消息
+        has_user_message = any(msg.get("role") == "user" for msg in recent_messages)
+        if not has_user_message:
+            # 从后往前查找最近的 user 消息，并包含它及之后的所有消息
+            for i in range(len(non_system_messages) - 1, -1, -1):
+                if non_system_messages[i].get("role") == "user":
+                    recent_messages = non_system_messages[i:]
+                    older_messages = non_system_messages[:i]
+                    break
+
         if not older_messages:
             return None
 
@@ -214,20 +286,88 @@ class ToolCallingLLMClient:
 
         response_json, _ = self._post_chat(summary_messages, temperature=0.1)
         summary_text = self._extract_assistant_content(response_json)
-        summary_content = (
-            "以下是较早聊天记录的压缩摘要，请优先参考：\n"
-            f"{summary_text}"
-        )
+        summary_content = "以下是较早聊天记录的压缩摘要，请优先参考：\n" + summary_text
+
+        # 确保保留的消息以 user 消息开头，移除开头的 tool 消息
+        cleaned_recent = []
+        skip_tool_at_start = True
+        for msg in recent_messages:
+            if skip_tool_at_start and msg.get("role") == "tool":
+                continue
+            skip_tool_at_start = False
+            cleaned_recent.append(msg)
+
+        # 确保第一条消息是 user
+        if cleaned_recent and cleaned_recent[0].get("role") != "user":
+            # 查找第一个 user 消息
+            for i, msg in enumerate(cleaned_recent):
+                if msg.get("role") == "user":
+                    cleaned_recent = cleaned_recent[i:]
+                    break
+
+        if not cleaned_recent:
+            return False
 
         self.chat_history = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "system", "content": summary_content},
-            *recent_messages,
+            *cleaned_recent,
         ]
 
-        print(
-            f"\n[上下文压缩] 已压缩较早的 {compressed_count} 条消息，保留最近 {kept_count} 条原文。"
+        self.last_summarize_user_count = self._count_user_rounds()
+        print(f"\n[上下文压缩] 已压缩较早的 {compressed_count} 条消息，保留最近 {len(cleaned_recent)} 条原文。")
+        return True
+
+    def _collect_messages_since_last_memory_extract(self) -> List[Dict[str, Any]]:
+        seen_user_count = 0
+        collected: List[Dict[str, Any]] = []
+        for msg in self.chat_history:
+            role = msg.get("role")
+            if role == "user":
+                seen_user_count += 1
+            if seen_user_count > self.last_memory_extract_user_count:
+                collected.append(msg)
+        return collected
+
+    def _format_messages_for_memory(self, messages: List[Dict[str, Any]]) -> str:
+        lines = []
+        for idx, msg in enumerate(messages, start=1):
+            role = msg.get("role", "unknown")
+            content = msg.get("content", "")
+            if not isinstance(content, str):
+                content = json.dumps(content, ensure_ascii=False)
+            lines.append(f"[{idx}] {role}: {content}")
+        return "\n".join(lines)
+
+    def _extract_key_info_if_needed(self):
+        user_rounds = self._count_user_rounds()
+        pending = user_rounds - self.last_memory_extract_user_count
+        if pending < self.MEMORY_EXTRACT_EVERY_USER_MESSAGES:
+            return False
+
+        candidate_messages = self._collect_messages_since_last_memory_extract()
+        if not candidate_messages:
+            return False
+
+        prompt = (
+            MEMORY_EXTRACTION_PROMPT.replace("{timestamp}", time.strftime("%Y-%m-%d %H:%M:%S"))
+            + "\n\n最近新增的对话如下：\n"
+            + self._format_messages_for_memory(candidate_messages)
         )
+        memory_messages = [
+            {"role": "system", "content": MEMORY_EXTRACTION_PROMPT.replace("{timestamp}", time.strftime("%Y-%m-%d %H:%M:%S"))},
+            {"role": "user", "content": prompt},
+        ]
+
+        response_json, _ = self._post_chat(memory_messages, temperature=0.1)
+        memory_text = self._extract_assistant_content(response_json).strip()
+        if not memory_text:
+            return False
+
+        write_result = append_chat_log(memory_text)
+        self.last_memory_extract_user_count = user_rounds
+        print(f"\n[关键信息提取] 已提取最近 {pending} 条用户消息对应的关键信息。")
+        print(f"[日志写入] {write_result['log_path']}")
         return True
 
     def _execute_tool_loop(self, user_input: str, max_rounds: int | None = None):
@@ -249,6 +389,7 @@ class ToolCallingLLMClient:
 
             if not tool_call:
                 self.chat_history.append({"role": "assistant", "content": assistant_content})
+                self._extract_key_info_if_needed()
                 elapsed = time.time() - start_time
                 total_tokens = total_prompt_tokens + total_completion_tokens
                 speed = total_completion_tokens / elapsed if elapsed > 0 else 0
@@ -311,6 +452,7 @@ class ToolCallingLLMClient:
 
     def run(self):
         print("正在调用 LLM，请稍候...")
+        print(f"聊天日志文件：{ensure_chat_log_file()}")
         print("\n模型：")
         self._execute_tool_loop("请你先用简短的话介绍一下你自己，然后等待我提问。")
 
@@ -342,7 +484,7 @@ def main():
         print("错误：.env 中缺少必要配置。")
         return
 
-    client = ToolCallingLLMClient(base_url, model_name, api_token)
+    client = AgentMemoryLLMClient(base_url, model_name, api_token)
     client.run()
 
 

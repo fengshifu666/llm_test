@@ -1,244 +1,361 @@
-# LLM 客户端项目
+# Agent 开发教学项目
+
+## 项目简介
+
+这是一个循序渐进的 Agent 开发教学项目，通过 4 个 practice 模块，从基础的 LLM 流式调用开始，逐步构建一个功能完整的 AI Agent 系统。
 
 ## 项目结构
 
 ```
 llm_test/
-├── practice01/
-│   └── llm_client.py            # 支持流式输出的 LLM 客户端程序
-├── practice02/
-│   ├── file_tools.py            # 文件操作和网络访问工具
-│   ├── llm.txt                  # 示例文件
-│   └── llm_client.py            # 支持工具调用的 LLM 客户端程序
-├── practice03/
-│   ├── file_tools.py            # 文件操作、网络访问和聊天日志检索工具
-│   ├── llm_client.py            # 新代码1：自动上下文压缩
-│   └── llm_client_v2.py         # 新代码2：自动上下文压缩 + 记忆提取 + 聊天日志检索
-├── .env.example                 # 环境变量示例文件
-├── .gitignore                   # Git 忽略文件
-├── requirements.txt             # 项目依赖
-└── README.md                    # 项目说明文档
+├── .env.example          # 环境变量配置示例
+├── .env                  # 环境变量配置（需自行创建）
+├── .gitignore
+├── requirements.txt      # Python 依赖
+├── practice01/           # 基础流式 LLM 客户端
+├── practice02/           # 工具调用（文件操作 + 网络访问）
+├── practice03/           # 高级功能（对话压缩 + 记忆提取 + 日志检索）
+└── practice04/           # AnythingLLM 文档仓库查询集成
 ```
 
-## 代码功能用途
+## 环境配置
 
-### practice01/llm_client.py
+### 1. 安装依赖
 
-这是一个支持流式输出的 LLM (大型语言模型) API 客户端程序，主要功能包括：
+```bash
+pip install -r requirements.txt
+```
 
-1. **流式输出**：支持模型回复的实时流式显示，提供更好的用户体验
-2. **API 调用**：通过 HTTP/HTTPS 连接调用 LLM API，支持标准的 OpenAI 兼容接口
-3. **配置管理**：从 .env 文件加载 API 配置（BASE_URL、MODEL_NAME、API_TOKEN）
-4. **聊天交互**：提供命令行聊天界面，支持用户与 LLM 进行对话
-5. **历史聊天记录**：自动将聊天历史添加到上下文，使模型能够理解对话的连续性
-6. **聊天历史管理**：限制聊天历史长度，避免 token 数过大
-7. **统计信息**：显示每次 API 调用的 token 数、耗时和生成速度
-8. **错误处理**：处理 API 调用过程中可能出现的异常
-9. **退出机制**：支持通过输入 "quit"、"exit" 或 "q" 退出聊天，或按 Ctrl+C 优雅退出
+### 2. 配置环境变量
 
-### practice02/llm_client.py
+复制 `.env.example` 为 `.env` 并填写配置：
 
-这是一个增强版的 LLM API 客户端程序，支持工具调用功能，主要特性包括：
+```bash
+cp .env.example .env
+```
 
-1. **工具调用能力**：支持以下工具：
-   - list_files：列出目录下的文件信息
-   - rename_file：修改文件名字
-   - delete_file：删除文件
-   - create_file：新建文件并写入内容
-   - read_file：读取文件内容
-   - curl_get：通过网络访问网页并返回内容
-2. **配置管理**：从 .env 文件加载 API 配置
-3. **聊天交互**：提供命令行聊天界面，支持用户与 LLM 进行对话
-4. **历史聊天记录**：自动将聊天历史添加到上下文，使模型能够理解对话的连续性
-5. **统计信息**：显示每次 API 调用的 token 数、耗时和生成速度
-6. **错误处理**：增强的异常处理，确保程序稳定运行
-7. **退出机制**：支持通过输入 "quit"、"exit" 或 "q" 退出聊天，或按 Ctrl+C 优雅退出
-8. **面向对象设计**：使用类封装功能，提高代码可维护性
+编辑 `.env` 文件：
 
-### practice02/file_tools.py
+```env
+BASE_URL=http://127.0.0.1:1234/v1
+MODEL_NAME=qwen/qwen3.5-4b
+API_TOKEN=your_api_token
+ANYTHINGLLM_API_KEY=your_anythingllm_api_key
+ANYTHINGLLM_WORKSPACE_SLUG=your_workspace_slug
+```
 
-这是一个工具模块，提供文件操作和网络访问功能，主要工具包括：
+**配置说明：**
+- `BASE_URL`: LLM API 的基础 URL（兼容 OpenAI API 格式）
+- `MODEL_NAME`: 使用的模型名称
+- `API_TOKEN`: LLM API 的认证令牌
+- `ANYTHINGLLM_API_KEY`: AnythingLLM 实例的 API 密钥（仅在 practice04 中使用）
+- `ANYTHINGLLM_WORKSPACE_SLUG`: AnythingLLM 工作区标识符（仅在 practice04 中使用）
 
-1. **list_files**：列出目录下的文件和目录信息，包括名称、类型、大小等
-2. **rename_file**：修改文件名称
-3. **delete_file**：删除文件
-4. **create_file**：创建新文件并写入内容
-5. **read_file**：读取文件内容
-6. **curl_get**：通过 curl 命令访问网页并返回内容
-7. **安全路径处理**：确保所有操作都在 practice02 目录内进行，防止越权访问
+## Practice 模块说明
 
-### practice03/llm_client.py
+### Practice01 - 基础流式 LLM 客户端
 
-这是 practice03 的"新代码1"，支持自动上下文压缩功能，主要特性包括：
+**功能：**
+- 使用标准库 `http.client` 调用 OpenAI 兼容的 LLM API
+- 实现流式输出（streaming），实时显示生成的文本
+- 维护聊天历史（最多保留 10 条消息）
+- 显示 token 统计信息（输入/输出/总计）和生成速度
+- 支持 Ctrl+C 优雅退出
 
-1. **自动上下文压缩**：当聊天轮次超过5轮或上下文长度超过3000字符时，自动触发总结
-2. **智能内容保留**：对前70%左右的内容进行压缩总结，最后30%左右的内容保留原文
-3. **工具调用能力**：保留 practice02 的工具调用能力
-4. **配置管理**：从 .env 文件加载 API 配置
-5. **聊天交互**：提供命令行聊天界面，支持用户与 LLM 进行对话
-6. **历史聊天记录**：自动将聊天历史添加到上下文，使模型能够理解对话的连续性
-7. **统计信息**：显示每次 API 调用的 token 数、耗时和生成速度
-8. **错误处理**：增强的异常处理，确保程序稳定运行
-9. **退出机制**：支持通过输入 "quit"、"exit" 或 "q" 退出聊天，或按 Ctrl+C 优雅退出
-10. **面向对象设计**：使用类封装功能，提高代码可维护性
+**文件：**
+- `llm_client.py`: 流式 LLM 客户端实现
 
-### practice03/llm_client_v2.py
+**运行：**
+```bash
+cd practice01
+python llm_client.py
+```
 
-这是 practice03 的"新代码2"，在 llm_client.py 的基础上增加了记忆提取和聊天日志检索功能，主要特性包括：
+**学习要点：**
+- HTTP 请求与流式响应处理
+- JSON 解析与错误处理
+- 信号处理（SIGINT）
+- Token 估算与性能统计
 
-1. **自动上下文压缩**：继承 llm_client.py 的上下文压缩能力
-2. **周期性记忆提取**：每5次聊天自动提取关键信息，按5W结构记录
-3. **聊天日志检索**：新增 search_chat_log 工具，支持通过关键词检索本地聊天日志
-4. **工具调用能力**：保留 practice02 的工具调用能力
-5. **配置管理**：从 .env 文件加载 API 配置
-6. **聊天交互**：提供命令行聊天界面，支持用户与 LLM 进行对话
-7. **历史聊天记录**：自动将聊天历史添加到上下文，使模型能够理解对话的连续性
-8. **统计信息**：显示每次 API 调用的 token 数、耗时和生成速度
-9. **错误处理**：增强的异常处理，确保程序稳定运行
-10. **退出机制**：支持通过输入 "quit"、"exit" 或 "q" 退出聊天，或按 Ctrl+C 优雅退出
-11. **面向对象设计**：使用类封装功能，提高代码可维护性
+---
 
-### practice03/file_tools.py
+### Practice02 - 工具调用（Function Calling）
 
-这是 practice03 的工具模块，在 practice02 的基础上增加了聊天日志检索功能，主要工具包括：
+**功能：**
+- 实现工具调用机制（Function Calling）
+- 6 个内置工具：
+  1. `list_files`: 列出目录内容
+  2. `rename_file`: 重命名文件
+  3. `delete_file`: 删除文件
+  4. `create_file`: 创建文件
+  5. `read_file`: 读取文件内容
+  6. `curl_get`: 通过 curl 访问网页
+- 工作目录安全限制（仅允许访问 practice02 目录）
+- 工具调用结果反馈给 LLM
+- 最多 5 轮工具调用限制
 
-1. **list_files**：列出目录下的文件和目录信息，包括名称、类型、大小等
-2. **rename_file**：修改文件名称
-3. **delete_file**：删除文件
-4. **create_file**：创建新文件并写入内容
-5. **read_file**：读取文件内容
-6. **curl_get**：通过 curl 命令访问网页并返回内容
-7. **search_chat_log**：检索本地聊天日志，返回匹配的历史记录片段
-8. **安全路径处理**：确保所有操作都在安全范围内进行，防止越权访问
+**文件：**
+- `llm_client.py`: 工具调用客户端
+- `file_tools.py`: 工具实现
+- `llm.txt`: 系统提示词配置
 
-## 实现的教学目标
+**运行：**
+```bash
+cd practice02
+python llm_client.py
+```
 
-### practice01/llm_client.py
+**学习要点：**
+- Function Calling 协议设计
+- 工具注册与调用机制
+- 文件系统安全访问控制
+- 多轮工具调用循环
+- JSON 格式的工具调用解析
 
-1. **流式 API 调用**：学习如何处理 SSE (Server-Sent Events) 格式的流式响应
-2. **HTTP/HTTPS 编程**：学习如何使用 Python 的 http.client 模块发送 HTTP 请求
-3. **JSON 处理**：学习如何构建和解析 JSON 数据
-4. **环境变量管理**：学习如何使用 dotenv 库从 .env 文件加载配置
-5. **命令行交互**：学习如何构建交互式命令行程序
-6. **异常处理**：学习如何使用 try-except-finally 处理异常
-7. **URL 解析**：学习如何使用 urllib.parse 解析 URL
-8. **性能统计**：学习如何计算和显示程序执行的性能指标
-9. **面向对象编程**：学习如何使用类封装相关功能和状态
-10. **信号处理**：学习如何处理系统信号（如 Ctrl+C）
-11. **聊天上下文管理**：学习如何维护和管理聊天历史记录
-12. **用户体验优化**：学习如何通过流式输出提升用户体验
+---
 
-### practice02/llm_client.py
+### Practice03 - 高级 Agent 功能
 
-1. **工具调用能力**：学习如何实现和集成外部工具调用
-2. **HTTP/HTTPS 编程**：学习如何使用 Python 的 http.client 模块发送 HTTP 请求
-3. **JSON 处理**：学习如何构建和解析 JSON 数据
-4. **环境变量管理**：学习如何使用 dotenv 库从 .env 文件加载配置
-5. **命令行交互**：学习如何构建交互式命令行程序
-6. **异常处理**：学习如何捕获和处理不同类型的异常
-7. **URL 解析**：学习如何使用 urllib.parse 解析 URL
-8. **性能统计**：学习如何计算和显示程序执行的性能指标
-9. **面向对象编程**：学习如何使用类封装相关功能和状态
-10. **信号处理**：学习如何处理系统信号（如 Ctrl+C）
-11. **聊天上下文管理**：学习如何维护和管理聊天历史记录
+**功能：**
+- 继承 practice02 的所有功能
+- **对话压缩（Context Summarization）**:
+  - 自动检测上下文长度（超过 3000 字符或 5 轮用户消息）
+  - 压缩较早的聊天记录，保留关键信息
+  - 避免频繁压缩（至少 3 轮用户消息间隔）
+- **记忆提取（Memory Extraction）**:
+  - 每 5 轮用户消息自动提取关键信息
+  - 使用 5W 规则（who, what, when, where, why）
+  - 持久化到聊天日志文件
+- **聊天日志检索**:
+  - `search_chat_log` 工具：检索历史聊天中的关键信息
+  - `/search` 命令触发检索
+  - 基于关键词匹配的相关性评分
+- 完善的统计信息（token 数、耗时、生成速度）
 
-### practice02/file_tools.py
+**文件：**
+- `llm_client.py`: 高级 Agent 客户端
+- `file_tools.py`: 工具实现（新增 `search_chat_log` 和 `append_chat_log`）
 
-1. **文件系统操作**：学习如何使用 Python 的 Path 模块进行文件和目录操作
-2. **安全编程**：学习如何实现安全的路径处理，防止越权访问
-3. **异常处理**：学习如何定义和使用自定义异常
-4. **网络编程**：学习如何使用 subprocess 模块调用 curl 命令进行网络请求
-5. **模块化设计**：学习如何将功能封装到函数中，提高代码可维护性
+**运行：**
+```bash
+cd practice03
+python llm_client.py
+```
 
-### practice03/llm_client.py
+**学习要点：**
+- 上下文窗口管理
+- 对话压缩算法
+- 关键信息提取
+- 聊天日志持久化与检索
+- Agent 记忆系统设计
 
-1. **聊天历史管理**：学习如何管理和优化聊天历史记录
-2. **智能总结**：学习如何实现基于轮次和长度的自动总结触发机制
-3. **内容分段处理**：学习如何对聊天内容进行分段处理，保留重要信息
-4. **HTTP/HTTPS 编程**：学习如何使用 Python 的 http.client 模块发送 HTTP 请求
-5. **JSON 处理**：学习如何构建和解析 JSON 数据
-6. **环境变量管理**：学习如何使用 dotenv 库从 .env 文件加载配置
-7. **命令行交互**：学习如何构建交互式命令行程序
-8. **异常处理**：学习如何捕获和处理不同类型的异常
-9. **性能统计**：学习如何计算和显示程序执行的性能指标
-10. **面向对象编程**：学习如何使用类封装相关功能和状态
+---
 
-### practice03/llm_client_v2.py
+### Practice04 - AnythingLLM 文档仓库查询
 
-1. **聊天历史管理**：学习如何管理和优化聊天历史记录
-2. **智能总结**：学习如何实现基于轮次和长度的自动总结触发机制
-3. **内容分段处理**：学习如何对聊天内容进行分段处理，保留重要信息
-4. **记忆提取**：学习如何从聊天历史中提取关键信息并按结构化格式记录
-5. **日志管理**：学习如何创建目录、文件并追加写入内容
-6. **聊天日志检索**：学习如何实现基于关键词的聊天日志检索功能
-7. **工具调用扩展**：学习如何扩展工具调用能力，添加新的工具
-8. **HTTP/HTTPS 编程**：学习如何使用 Python 的 http.client 模块发送 HTTP 请求
-9. **JSON 处理**：学习如何构建和解析 JSON 数据
-10. **环境变量管理**：学习如何使用 dotenv 库从 .env 文件加载配置
-11. **命令行交互**：学习如何构建交互式命令行程序
-12. **异常处理**：学习如何捕获和处理不同类型的异常
-13. **性能统计**：学习如何计算和显示程序执行的性能指标
-14. **面向对象编程**：学习如何使用类封装相关功能和状态
+**功能：**
+- 继承 practice03 的所有功能（8个工具）
+- **AnythingLLM 集成**:
+  - `anythingllm_query` 工具：查询 AnythingLLM 文档仓库中的知识库内容
+  - 使用 subprocess 调用 curl 命令访问 AnythingLLM API
+  - Bearer Token 认证机制
+  - 自动解析 JSON 响应并提取查询结果
+  - 支持中文查询和响应
+- **智能触发规则**:
+  - 当用户提到"文档仓库"、"文件仓库"、"仓库"时自动触发
+  - 当用户要求查询已上传的文档、知识库内容时自动触发
+  - 与 `search_chat_log` 工具协同工作，提供完整的记忆和文档检索能力
 
-### practice03/file_tools.py
+**新增工具说明：**
+```
+8. anythingllm_query
+   - 功能：查询文档仓库（AnythingLLM）中的知识库内容
+   - 触发条件：用户提到"文档仓库"、"文件仓库"、"仓库"或要求查询知识库
+   - 参数：{"message": "要查询的问题或关键词"}
+   - 返回：包含 workspace、query、response、success 等字段的字典
+```
 
-1. **文件系统操作**：学习如何使用 Python 的 Path 模块进行文件和目录操作
-2. **安全编程**：学习如何实现安全的路径处理，防止越权访问
-3. **异常处理**：学习如何定义和使用自定义异常
-4. **网络编程**：学习如何使用 subprocess 模块调用 curl 命令进行网络请求
-5. **模块化设计**：学习如何将功能封装到函数中，提高代码可维护性
-6. **日志管理**：学习如何创建目录、文件并追加写入内容
-7. **文本检索**：学习如何实现基于关键词的文本检索功能
+**环境配置要求：**
+```env
+# .env 文件中需要配置以下变量（仅 practice04 需要）
+ANYTHINGLLM_API_KEY=your_anythingllm_api_key    # AnythingLLM API 密钥
+ANYTHINGLLM_WORKSPACE_SLUG=your_workspace_slug  # 工作区标识符（如：ai）
+```
 
-## 如何使用
+**前置条件：**
+1. AnythingLLM 服务正在运行（默认地址：http://localhost:3001）
+2. 已在 AnythingLLM 中创建工作区并上传文档
+3. 已获取 API 密钥（在 AnythingLLM 设置中生成）
+4. `.env` 文件中正确配置了 `ANYTHINGLLM_API_KEY` 和 `ANYTHINGLLM_WORKSPACE_SLUG`
 
-### 流式客户端（practice01）
+**文件：**
+- `llm_client.py`: 更新系统提示词（8个工具）和触发规则
+- `file_tools.py`: 新增 `anythingllm_query` 函数实现
+- `test_anythingllm.py`: AnythingLLM 查询测试脚本
 
-1. 复制 `.env.example` 文件为 `.env` 并填写相应的配置信息
-2. 安装依赖：`pip install -r requirements.txt`
-3. 运行程序：`python practice01/llm_client.py`
-4. 在命令行中输入问题与 LLM 进行对话
-5. 输入 "quit" 或按 Ctrl+C 退出程序
+**运行：**
+```bash
+cd practice04
+python llm_client.py
+```
 
-### 工具调用客户端（practice02）
+**测试 AnythingLLM 连接：**
+```bash
+cd practice04
+python test_anythingllm.py
+```
+测试脚本会验证：
+- 环境变量是否正确配置
+- AnythingLLM 服务是否可访问
+- API 调用是否正常返回结果
 
-1. 确保 `.env` 文件配置正确
-2. 安装依赖：`pip install -r requirements.txt`
-3. 运行程序：`python practice02/llm_client.py`
-4. 在命令行中输入问题与 LLM 进行对话，LLM 会根据需要调用工具
-5. 输入 "quit" 或按 Ctrl+C 退出程序
+**使用示例：**
 
-### 自动上下文压缩客户端（practice03 - 新代码1）
+示例 1 - 查询文档仓库：
+```
+你：请帮我查一下文档仓库里关于机器学习的内容
+AI: [调用 anythingllm_query 工具]
+[工具调用] anythingllm_query({"message": "机器学习"})
+根据文档仓库的查询结果，机器学习是...
+```
 
-1. 确保 `.env` 文件配置正确
-2. 安装依赖：`pip install -r requirements.txt`
-3. 运行程序：`python practice03/llm_client.py`
-4. 在命令行中输入问题与 LLM 进行对话
-5. 当聊天轮次超过5轮或上下文长度超过3000字符时，程序会自动触发聊天历史总结
-6. 输入 "quit" 或按 Ctrl+C 退出程序
+示例 2 - 搜索特定信息：
+```
+你：在文件仓库中找找关于API配置的信息
+AI: [自动识别"文件仓库"关键词并调用 anythingllm_query]
+[工具调用] anythingllm_query({"message": "API配置"})
+从文档仓库中找到以下关于API配置的信息...
+```
 
-### 自动上下文压缩 + 记忆提取 + 聊天日志检索客户端（practice03 - 新代码2）
+示例 3 - 结合聊天记录：
+```
+你：/search 我们之前讨论过什么？然后再查一下文档仓库
+AI: [先调用 search_chat_log 检索历史记录]
+   [再调用 anythingllm_query 查询文档仓库]
+根据聊天记录，我们之前讨论了...另外从文档仓库中...
+```
 
-1. 确保 `.env` 文件配置正确
-2. 安装依赖：`pip install -r requirements.txt`
-3. 运行程序：`python practice03/llm_client_v2.py`
-4. 在命令行中输入问题与 LLM 进行对话
-5. 当聊天轮次超过5轮或上下文长度超过3000字符时，程序会自动触发聊天历史总结
-6. 每5次聊天后，程序会自动提取关键信息并写入本地日志
-7. 可以使用 `/search` 命令或自然语言请求检索聊天历史
-8. 输入 "quit" 或按 Ctrl+C 退出程序
+**学习要点：**
+- 第三方 API 集成模式
+- subprocess 与 curl 命令调用
+- API 认证与安全管理
+- 工具触发规则设计（关键词匹配）
+- 多工具协同工作机制
+- 错误处理与异常捕获
+- JSON 响应解析
 
-## 依赖说明
+**常见问题排查：**
 
-- `python-dotenv`：用于加载 .env 文件中的环境变量
-- `curl`（系统依赖）：用于执行网络请求（practice02 需要）
+1. **连接失败**：
+   - 检查 AnythingLLM 服务是否运行：访问 http://localhost:3001
+   - 确认 API 地址是否正确（默认 localhost:3001）
+
+2. **认证错误**：
+   - 检查 `.env` 文件中的 `ANYTHINGLLM_API_KEY` 是否正确
+   - 在 AnythingLLM 设置中重新生成 API 密钥
+
+3. **工作区不存在**：
+   - 确认 `ANYTHINGLLM_WORKSPACE_SLUG` 配置正确
+   - 在 AnythingLLM 中检查工作区是否存在
+
+4. **curl 未安装**：
+   - Windows: 通常已内置，如未安装请下载 curl
+   - Linux/Mac: `sudo apt-get install curl` 或 `brew install curl`
+
+## 技术栈
+
+- **Python 3.7+**
+- **标准库**: `http.client`, `json`, `subprocess`, `signal`, `pathlib`, `os`
+- **第三方库**: `python-dotenv`（环境变量管理）
+- **外部工具**: `curl`（网络请求）
+- **LLM API**: OpenAI 兼容 API（如 LM Studio、Ollama 等）
+- **AnythingLLM**: 文档仓库管理系统（可选，仅 practice04 需要）
+
+## 核心特性
+
+### 1. 流式输出
+实时显示 LLM 生成的内容，提升用户体验
+
+### 2. 工具调用
+通过 Function Calling 机制扩展 LLM 能力，支持文件操作、网络访问等
+
+### 3. 上下文管理
+- 自动压缩长对话历史
+- 提取和保存关键记忆
+- 检索历史聊天信息
+
+### 4. 安全限制
+- 文件系统访问限制在特定目录
+- API 密钥通过环境变量管理
+- 工具调用轮次限制
+
+### 5. 性能监控
+- Token 统计（输入/输出/总计）
+- 生成速度（token/s）
+- 耗时统计
+
+## 使用示例
+
+### 基础对话（Practice01）
+```
+你：你好，请介绍一下自己
+AI: [流式输出回答]
+```
+
+### 文件操作（Practice02）
+```
+你：列出当前目录的文件
+AI: [调用 list_files 工具并展示结果]
+```
+
+### 记忆检索（Practice03）
+```
+你：/search 我们之前讨论过什么？
+AI: [调用 search_chat_log 工具检索历史记录]
+```
+
+### 文档仓库查询（Practice04）
+```
+你：请查询文档仓库，什么是机器学习？
+AI: [调用 anythingllm_query 工具查询 AnythingLLM 文档仓库]
+```
 
 ## 注意事项
 
-- 请确保 .env 文件中的 API 配置正确无误
-- 不同的 LLM API 可能有不同的接口格式，可能需要根据实际情况调整代码
-- 流式客户端需要 API 支持流式输出功能
-- 工具调用客户端需要 LLM 支持工具调用能力
-- 程序会显示详细的统计信息，有助于了解 API 调用的性能
-- practice02 中的文件操作工具被限制在 practice02 目录内，无法访问其他目录
-- 使用 curl_get 工具时，输出内容会被限制在 20000 字符以内
+1. **环境要求**:
+   - Python 3.7 或更高版本
+   - 可用的 LLM API（兼容 OpenAI API 格式）
+   - `curl` 命令已安装（用于网络请求）
+   - AnythingLLM 实例运行（仅 practice04，可选）
+
+2. **安全**:
+   - 不要将 `.env` 文件提交到版本控制系统
+   - API 密钥请妥善保管，不要泄露
+   - 文件操作限制在 practice 目录内
+
+3. **性能**:
+   - 工具调用会增加响应时间
+   - 对话压缩和记忆提取会额外调用 LLM API
+   - 建议根据实际需求调整上下文限制参数
+
+## 学习路径
+
+```
+Practice01 (基础) 
+    ↓
+Practice02 (工具调用)
+    ↓
+Practice03 (记忆管理)
+    ↓
+Practice04 (外部集成)
+```
+
+每个 practice 都是前一个的扩展和增强，建议按顺序学习。
+
+## 扩展建议
+
+- 添加更多工具（如代码执行、数据库查询等）
+- 实现更智能的上下文压缩算法
+- 支持多模态输入（图片、音频等）
+- 添加 Web UI 界面
+- 实现 Agent 规划和任务分解能力
