@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>llm_client.py 项目结构分析</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .section {
+            margin-bottom: 40px;
+        }
+        
+        .section-title {
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .class-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+        }
+        
+        .class-name {
+            font-size: 1.4em;
+            color: #667eea;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .method-list {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .method-item {
+            padding: 8px 12px;
+            margin: 5px 0;
+            background: white;
+            border-radius: 5px;
+            border-left: 3px solid #764ba2;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.95em;
+        }
+        
+        .method-item.defines {
+            border-left-color: #28a745;
+        }
+        
+        .method-item.uses {
+            border-left-color: #ffc107;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #e9ecef;
+            border-radius: 8px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+        }
+        
+        .legend-color.defines {
+            background: #28a745;
+        }
+        
+        .legend-color.uses {
+            background: #ffc107;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 1em;
+            opacity: 0.9;
+        }
+        
+        .function-box {
+            background: #f8f9fa;
+            border-left: 4px solid #28a745;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+        }
+        
+        .function-name {
+            font-size: 1.4em;
+            color: #28a745;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .constant-box {
+            background: #f8f9fa;
+            border-left: 4px solid #ffc107;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+        }
+        
+        .constant-name {
+            font-size: 1.4em;
+            color: #ffc107;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            background: #f8f9fa;
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 1em;
+            color: #666;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+            font-weight: bold;
+        }
+        
+        .tab:hover {
+            color: #667eea;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>llm_client.py 项目结构分析</h1>
+            <p>使用 pyan3 生成的代码结构图</p>
+        </div>
+        
+        <div class="content">
+            <div class="section">
+                <h2 class="section-title">统计信息</h2>
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="stat-number">2</div>
+                        <div class="stat-label">类</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">2</div>
+                        <div class="stat-label">函数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">1</div>
+                        <div class="stat-label">常量</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">33</div>
+                        <div class="stat-label">方法</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2 class="section-title">代码结构</h2>
+                
+                <div class="class-box">
+                    <div class="class-name">AgentMemoryLLMClient</div>
+                    <p style="margin-bottom: 15px; color: #666;">主要的 LLM 客户端类，处理与 AI 模型的交互</p>
+                    <ul class="method-list">
+                        <li class="method-item defines">__init__ - 初始化客户端</li>
+                        <li class="method-item defines">_build_skill_content_system_message - 构建技能内容系统消息</li>
+                        <li class="method-item defines">_build_skills_system_message - 构建技能系统消息</li>
+                        <li class="method-item defines">_build_summary_request - 构建摘要请求</li>
+                        <li class="method-item defines">_collect_messages_since_last_memory_extract - 收集上次内存提取后的消息</li>
+                        <li class="method-item defines">_context_chars - 计算上下文字符数</li>
+                        <li class="method-item defines">_count_user_rounds - 计算用户轮次</li>
+                        <li class="method-item defines">_execute_tool - 执行工具</li>
+                        <li class="method-item defines">_execute_tool_loop - 执行工具循环</li>
+                        <li class="method-item defines">_extract_assistant_content - 提取助手内容（静态方法）</li>
+                        <li class="method-item defines">_extract_key_info_if_needed - 需要时提取关键信息</li>
+                        <li class="method-item defines">_format_messages_for_memory - 格式化内存消息</li>
+                        <li class="method-item defines">_inject_skills_into_history - 将技能注入历史记录</li>
+                        <li class="method-item defines">_post_chat - 后聊天处理</li>
+                        <li class="method-item defines">_should_summarize - 判断是否需要摘要</li>
+                        <li class="method-item defines">_summarize_history_if_needed - 需要时摘要历史记录</li>
+                        <li class="method-item defines">_try_parse_tool_call - 尝试解析工具调用（静态方法）</li>
+                        <li class="method-item defines">_validate_messages - 验证消息</li>
+                        <li class="method-item defines">execute_chained_tool_call - 执行链式工具调用</li>
+                        <li class="method-item defines">run - 运行客户端</li>
+                        <li class="method-item defines">signal_handler - 信号处理器</li>
+                    </ul>
+                </div>
+                
+                <div class="class-box">
+                    <div class="class-name">ChainedCallContext</div>
+                    <p style="margin-bottom: 15px; color: #666;">链式调用上下文类，管理连续的工具调用</p>
+                    <ul class="method-list">
+                        <li class="method-item defines">__init__ - 初始化上下文</li>
+                        <li class="method-item defines">add_step - 添加步骤</li>
+                        <li class="method-item defines">format_history - 格式化历史记录</li>
+                        <li class="method-item defines">get_last_result - 获取最后结果</li>
+                        <li class="method-item defines">get_step_result - 获取步骤结果</li>
+                        <li class="method-item defines">get_summary - 获取摘要</li>
+                        <li class="method-item defines">is_max_iterations_reached - 检查是否达到最大迭代次数</li>
+                    </ul>
+                </div>
+                
+                <div class="function-box">
+                    <div class="function-name">build_analysis_prompt</div>
+                    <p style="margin-bottom: 15px; color: #666;">构建分析提示词</p>
+                    <ul class="method-list">
+                        <li class="method-item uses">ChainedCallContext - 使用链式调用上下文</li>
+                        <li class="method-item uses">ChainedCallContext.format_history - 格式化历史记录</li>
+                        <li class="method-item uses">ChainedCallContext.get_summary - 获取摘要</li>
+                    </ul>
+                </div>
+                
+                <div class="function-box">
+                    <div class="function-name">_parse_chained_response</div>
+                    <p style="margin-bottom: 15px; color: #666;">解析链式响应</p>
+                </div>
+                
+                <div class="function-box">
+                    <div class="function-name">main</div>
+                    <p style="margin-bottom: 15px; color: #666;">主函数</p>
+                    <ul class="method-list">
+                        <li class="method-item uses">AgentMemoryLLMClient - 使用 LLM 客户端</li>
+                        <li class="method-item uses">AgentMemoryLLMClient.__init__ - 初始化客户端</li>
+                        <li class="method-item uses">AgentMemoryLLMClient.run - 运行客户端</li>
+                    </ul>
+                </div>
+                
+                <div class="constant-box">
+                    <div class="constant-name">BASE_SYSTEM_PROMPT</div>
+                    <p style="margin-bottom: 15px; color: #666;">基础系统提示词常量</p>
+                    <ul class="method-list">
+                        <li class="method-item uses">被 AgentMemoryLLMClient.__init__ 使用</li>
+                        <li class="method-item uses">被 AgentMemoryLLMClient._summarize_history_if_needed 使用</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2 class="section-title">图例</h2>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color defines"></div>
+                        <span>[D] Defines - 定义关系（类定义了这些方法）</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color uses"></div>
+                        <span>[U] Uses - 使用关系（方法使用了其他组件）</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2 class="section-title">依赖关系说明</h2>
+                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; line-height: 1.8;">
+                    <p><strong>主要流程：</strong></p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li><code>main()</code> 函数是入口点，创建并运行 <code>AgentMemoryLLMClient</code></li>
+                        <li><code>AgentMemoryLLMClient.run()</code> 调用 <code>_execute_tool_loop()</code> 执行工具循环</li>
+                        <li><code>_execute_tool_loop()</code> 协调多个方法：执行工具、提取内容、注入技能、摘要历史等</li>
+                        <li><code>execute_chained_tool_call()</code> 处理链式工具调用，使用 <code>ChainedCallContext</code> 管理上下文</li>
+                    </ul>
+                    
+                    <p style="margin-top: 20px;"><strong>关键依赖：</strong></p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li><code>BASE_SYSTEM_PROMPT</code> 被多个方法使用，作为基础系统提示</li>
+                        <li><code>ChainedCallContext</code> 被 <code>build_analysis_prompt</code> 和 <code>execute_chained_tool_call</code> 使用</li>
+                        <li>多个私有方法相互协作，形成完整的对话处理流程</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>生成时间: 2026-05-11 | 工具: pyan3</p>
+        </div>
+    </div>
+</body>
+</html>
