@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-这是一个循序渐进的 Agent 开发教学项目，通过 4 个 practice 模块，从基础的 LLM 流式调用开始，逐步构建一个功能完整的 AI Agent 系统。
+这是一个循序渐进的 Agent 开发教学项目，通过 6 个 practice 模块，从基础的 LLM 流式调用开始，逐步构建一个功能完整的 AI Agent 系统，包含工具调用、对话压缩、记忆提取、文档仓库查询、技能系统和链式工具调用等高级功能。
 
 ## 项目结构
 
@@ -12,10 +12,17 @@ llm_test/
 ├── .env                  # 环境变量配置（需自行创建）
 ├── .gitignore
 ├── requirements.txt      # Python 依赖
+├── .agents/
+│   └── skills/           # 技能目录
+│       ├── code_review/
+│       ├── summarize/
+│       └── translation/
 ├── practice01/           # 基础流式 LLM 客户端
 ├── practice02/           # 工具调用（文件操作 + 网络访问）
 ├── practice03/           # 高级功能（对话压缩 + 记忆提取 + 日志检索）
-└── practice04/           # AnythingLLM 文档仓库查询集成
+├── practice04/           # AnythingLLM 文档仓库查询集成
+├── practice05/           # 技能系统集成
+└── practice06/           # 链式工具调用
 ```
 
 ## 环境配置
@@ -48,8 +55,8 @@ ANYTHINGLLM_WORKSPACE_SLUG=your_workspace_slug
 - `BASE_URL`: LLM API 的基础 URL（兼容 OpenAI API 格式）
 - `MODEL_NAME`: 使用的模型名称
 - `API_TOKEN`: LLM API 的认证令牌
-- `ANYTHINGLLM_API_KEY`: AnythingLLM 实例的 API 密钥（仅在 practice04 中使用）
-- `ANYTHINGLLM_WORKSPACE_SLUG`: AnythingLLM 工作区标识符（仅在 practice04 中使用）
+- `ANYTHINGLLM_API_KEY`: AnythingLLM 实例的 API 密钥（仅在 practice04-06 中使用）
+- `ANYTHINGLLM_WORKSPACE_SLUG`: AnythingLLM 工作区标识符（仅在 practice04-06 中使用）
 
 ## Practice 模块说明
 
@@ -177,7 +184,7 @@ python llm_client.py
 
 **环境配置要求：**
 ```env
-# .env 文件中需要配置以下变量（仅 practice04 需要）
+# .env 文件中需要配置以下变量（仅 practice04-06 需要）
 ANYTHINGLLM_API_KEY=your_anythingllm_api_key    # AnythingLLM API 密钥
 ANYTHINGLLM_WORKSPACE_SLUG=your_workspace_slug  # 工作区标识符（如：ai）
 ```
@@ -204,36 +211,6 @@ python llm_client.py
 cd practice04
 python test_anythingllm.py
 ```
-测试脚本会验证：
-- 环境变量是否正确配置
-- AnythingLLM 服务是否可访问
-- API 调用是否正常返回结果
-
-**使用示例：**
-
-示例 1 - 查询文档仓库：
-```
-你：请帮我查一下文档仓库里关于机器学习的内容
-AI: [调用 anythingllm_query 工具]
-[工具调用] anythingllm_query({"message": "机器学习"})
-根据文档仓库的查询结果，机器学习是...
-```
-
-示例 2 - 搜索特定信息：
-```
-你：在文件仓库中找找关于API配置的信息
-AI: [自动识别"文件仓库"关键词并调用 anythingllm_query]
-[工具调用] anythingllm_query({"message": "API配置"})
-从文档仓库中找到以下关于API配置的信息...
-```
-
-示例 3 - 结合聊天记录：
-```
-你：/search 我们之前讨论过什么？然后再查一下文档仓库
-AI: [先调用 search_chat_log 检索历史记录]
-   [再调用 anythingllm_query 查询文档仓库]
-根据聊天记录，我们之前讨论了...另外从文档仓库中...
-```
 
 **学习要点：**
 - 第三方 API 集成模式
@@ -241,35 +218,130 @@ AI: [先调用 search_chat_log 检索历史记录]
 - API 认证与安全管理
 - 工具触发规则设计（关键词匹配）
 - 多工具协同工作机制
-- 错误处理与异常捕获
-- JSON 响应解析
 
-**常见问题排查：**
+---
 
-1. **连接失败**：
-   - 检查 AnythingLLM 服务是否运行：访问 http://localhost:3001
-   - 确认 API 地址是否正确（默认 localhost:3001）
+### Practice05 - 技能系统集成
 
-2. **认证错误**：
-   - 检查 `.env` 文件中的 `ANYTHINGLLM_API_KEY` 是否正确
-   - 在 AnythingLLM 设置中重新生成 API 密钥
+**功能：**
+- 继承 practice04 的所有功能（8个工具）
+- **技能系统**:
+  - `list_available_skills`: 列出所有可用的技能名称和描述
+  - `load_skill_content`: 加载指定技能的正文内容，加载后严格遵照技能指令执行
+- **技能目录结构**:
+  - 技能存储在 `.agents/skills/` 目录下
+  - 每个技能包含 `SKILL.md` 文件，定义技能名称、描述和执行指令
+- **智能技能匹配**:
+  - 当用户的需求与某个可用技能匹配时，自动调用 `load_skill_content` 加载技能
+  - 加载后将技能内容作为系统消息注入对话历史
 
-3. **工作区不存在**：
-   - 确认 `ANYTHINGLLM_WORKSPACE_SLUG` 配置正确
-   - 在 AnythingLLM 中检查工作区是否存在
+**新增工具说明：**
+```
+9. list_available_skills
+   - 功能：列出所有可用的技能名称和描述
+   - 参数：{}（无需参数）
+   - 返回：包含 skills 列表的字典
 
-4. **curl 未安装**：
-   - Windows: 通常已内置，如未安装请下载 curl
-   - Linux/Mac: `sudo apt-get install curl` 或 `brew install curl`
+10. load_skill_content
+   - 功能：加载指定技能的正文内容，加载后严格遵照技能正文中的指令执行
+   - 参数：{"skill_name": "技能名称"}
+   - 返回：包含技能内容、名称、描述的字典
+```
+
+**内置技能：**
+- `code_review`: 代码审查技能，对代码进行规范性、安全性和性能方面的审查
+- `summarize`: 文本摘要技能，对长文本进行提炼和总结
+- `translation`: 翻译技能，支持中英文互译
+
+**文件：**
+- `llm_client.py`: 更新系统提示词（10个工具），新增技能注入机制
+- `file_tools.py`: 新增 `list_available_skills` 和 `load_skill_content` 函数
+
+**运行：**
+```bash
+cd practice05
+python llm_client.py
+```
+
+**使用示例：**
+```
+你：请帮我审查一下这段代码
+AI: [调用 list_available_skills 获取可用技能]
+   [匹配到 code_review 技能，调用 load_skill_content 加载]
+   [按照技能指令执行代码审查]
+```
+
+**学习要点：**
+- 技能系统设计模式
+- 动态技能加载机制
+- 技能指令遵循执行
+- 技能与工具的协同工作
+
+---
+
+### Practice06 - 链式工具调用
+
+**功能：**
+- 继承 practice05 的所有功能（10个工具）
+- **链式工具调用**:
+  - 支持多步骤任务的自动化执行
+  - 能够根据前一个工具的输出结果，自主决定下一步调用哪个工具
+  - 最多支持 10 轮迭代调用
+- **链式调用上下文管理**:
+  - `ChainedCallContext`: 管理链式调用的状态和历史
+  - 记录每一步的工具调用、参数和结果
+  - 支持中间变量存储和引用
+- **智能决策引擎**:
+  - 根据用户请求和已执行历史决定下一步操作
+  - 自动分析工具调用的依赖关系
+  - 支持提前终止（任务完成时）
+
+**链式调用规则：**
+1. **工具调用顺序依赖**: 某些工具的输出是另一些工具的必要输入
+2. **中间结果分析**: 每次工具调用后，从中提取下一步所需的关键信息
+3. **上下文变量使用**: 前一步工具返回的结果可作为后续步骤的参数
+
+**链式调用示例流程：**
+```
+用户请求：读取当前目录下第一个 .txt 文件的内容
+  ├── 步骤1: list_files → 获取文件列表
+  ├── 步骤2: read_file  → 读取第一个 .txt 文件
+  └── 步骤3: 返回最终结果
+```
+
+**文件：**
+- `llm_client.py`: 新增 `execute_chained_tool_call` 方法和决策引擎
+- `file_tools.py`: 继承 practice05 的工具实现
+
+**运行：**
+```bash
+cd practice06
+python llm_client.py
+```
+
+**进入链式调用模式：**
+```
+你：chain 读取当前目录下第一个 .txt 文件的内容
+AI: [链式调用模式启动]
+   [步骤1] list_files({})
+   [步骤2] read_file({"directory": ".", "filename": "xxx.txt"})
+   [任务完成] 文件内容如下：...
+```
+
+**学习要点：**
+- 链式调用模式设计
+- 多步骤任务规划
+- 中间结果传递与分析
+- 决策引擎实现
 
 ## 技术栈
 
 - **Python 3.7+**
-- **标准库**: `http.client`, `json`, `subprocess`, `signal`, `pathlib`, `os`
+- **标准库**: `http.client`, `json`, `subprocess`, `signal`, `pathlib`, `os`, `uuid`
 - **第三方库**: `python-dotenv`（环境变量管理）
 - **外部工具**: `curl`（网络请求）
 - **LLM API**: OpenAI 兼容 API（如 LM Studio、Ollama 等）
-- **AnythingLLM**: 文档仓库管理系统（可选，仅 practice04 需要）
+- **AnythingLLM**: 文档仓库管理系统（可选，practice04-06）
 
 ## 核心特性
 
@@ -284,12 +356,21 @@ AI: [先调用 search_chat_log 检索历史记录]
 - 提取和保存关键记忆
 - 检索历史聊天信息
 
-### 4. 安全限制
+### 4. 文档仓库集成
+支持 AnythingLLM 文档仓库查询，扩展知识库检索能力
+
+### 5. 技能系统
+支持动态加载和执行技能，扩展 Agent 的专业能力
+
+### 6. 链式工具调用
+支持多步骤任务的自动化执行，实现复杂任务的自动规划
+
+### 7. 安全限制
 - 文件系统访问限制在特定目录
 - API 密钥通过环境变量管理
 - 工具调用轮次限制
 
-### 5. 性能监控
+### 8. 性能监控
 - Token 统计（输入/输出/总计）
 - 生成速度（token/s）
 - 耗时统计
@@ -320,34 +401,35 @@ AI: [调用 search_chat_log 工具检索历史记录]
 AI: [调用 anythingllm_query 工具查询 AnythingLLM 文档仓库]
 ```
 
-## 注意事项
+### 技能调用（Practice05）
+```
+你：请帮我写一段代码的摘要
+AI: [调用 load_skill_content 加载 summarize 技能]
+   [按照技能指令执行文本摘要]
+```
 
-1. **环境要求**:
-   - Python 3.7 或更高版本
-   - 可用的 LLM API（兼容 OpenAI API 格式）
-   - `curl` 命令已安装（用于网络请求）
-   - AnythingLLM 实例运行（仅 practice04，可选）
-
-2. **安全**:
-   - 不要将 `.env` 文件提交到版本控制系统
-   - API 密钥请妥善保管，不要泄露
-   - 文件操作限制在 practice 目录内
-
-3. **性能**:
-   - 工具调用会增加响应时间
-   - 对话压缩和记忆提取会额外调用 LLM API
-   - 建议根据实际需求调整上下文限制参数
+### 链式调用（Practice06）
+```
+你：chain 列出当前目录，然后读取第一个 Python 文件
+AI: [步骤1] list_files → 获取文件列表
+   [步骤2] read_file → 读取文件内容
+   [任务完成] 返回文件内容
+```
 
 ## 学习路径
 
 ```
-Practice01 (基础) 
+Practice01 (基础流式调用) 
     ↓
 Practice02 (工具调用)
     ↓
 Practice03 (记忆管理)
     ↓
-Practice04 (外部集成)
+Practice04 (文档仓库集成)
+    ↓
+Practice05 (技能系统)
+    ↓
+Practice06 (链式调用)
 ```
 
 每个 practice 都是前一个的扩展和增强，建议按顺序学习。
@@ -359,3 +441,4 @@ Practice04 (外部集成)
 - 支持多模态输入（图片、音频等）
 - 添加 Web UI 界面
 - 实现 Agent 规划和任务分解能力
+- 支持更多技能类型（如数据分析、报告生成等）
